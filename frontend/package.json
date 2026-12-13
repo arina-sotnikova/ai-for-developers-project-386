@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
-    "typecheck": "npm run build",
+    "typecheck": "tsc -b",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "preview": "vite preview"
