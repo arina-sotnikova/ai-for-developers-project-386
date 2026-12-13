@@ -48,20 +48,48 @@ Cal.com это сервис, где пользователь публикует 
 
 ## Стек
 
-- Разное
+- Node.js, TypeScript, npm workspaces
+- Backend: Fastify
+- Frontend: React, Vite, Mantine
+- Проверки: Oxlint, Oxfmt, TypeScript, Vitest
+- Окружение: mise, hk, pitchfork
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Нужны Git и mise. Node.js, hk и pitchfork устанавливаются через mise.
 
 ```bash
 git clone https://github.com/arina-sotnikova/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise install
+mise run install
 ```
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+Backend:
+
+```bash
+mise run dev:backend
+```
+
+Frontend:
+
+```bash
+mise run dev:frontend
+```
+
+Проверки:
+
+```bash
+mise run check
+mise run lint
+mise run typecheck
+mise run test
+mise run format:check
+mise run format
+mise run build
+```
 
 ---
 
