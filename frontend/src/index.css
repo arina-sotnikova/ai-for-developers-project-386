@@ -1,0 +1,10 @@
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 4rem 1rem;
+  box-sizing: border-box;
+}
