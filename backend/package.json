@@ -5,13 +5,18 @@
   "scripts": {
     "dev": "node --watch src/server.ts",
     "start": "node src/server.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check ."
   },
   "dependencies": {
     "fastify": "^5.12.9"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

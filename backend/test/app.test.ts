@@ -1,15 +1,15 @@
-import { afterAll, expect, test } from 'vitest'
-import buildApp from '../src/app.ts'
+import { afterAll, expect, test } from "vitest";
+import buildApp from "../src/app.ts";
 
-const app = buildApp()
+const app = buildApp();
 
-afterAll(() => app.close())
+afterAll(() => app.close());
 
-test('GET / responds successfully', async () => {
+test("GET / responds successfully", async () => {
   const response = await app.inject({
-    method: 'GET',
-    url: '/',
-  })
+    method: "GET",
+    url: "/",
+  });
 
-  expect(response.statusCode).toBe(200)
-})
+  expect(response.statusCode).toBe(200);
+});

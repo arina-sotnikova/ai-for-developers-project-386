@@ -1,4 +1,4 @@
-import { Container, MantineProvider, Title } from '@mantine/core'
+import { Container, MantineProvider, Title } from "@mantine/core";
 
 function App() {
   return (
@@ -9,7 +9,7 @@ function App() {
         </Container>
       </main>
     </MantineProvider>
-  )
+  );
 }
 
-export default App
+export default App;
