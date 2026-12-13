@@ -1,0 +1,42 @@
+[tools]
+node = "26.15.0"
+hk = "2.16.0"
+pitchfork = "2.38.0"
+
+[settings]
+experimental = true
+
+[tasks.install]
+description = "Install dependencies"
+run = "npm ci"
+
+[tasks.check]
+description = "Run all checks"
+depends = ["lint", "typecheck", "test", "format:check"]
+
+[tasks.lint]
+run = "npm run lint"
+
+[tasks.typecheck]
+run = "npm run typecheck"
+
+[tasks.test]
+run = "npm test"
+
+[tasks."format:check"]
+run = "npm run format:check"
+
+[tasks.format]
+run = "npm run format"
+
+[tasks.build]
+run = "npm run build --workspace=frontend"
+
+[tasks."dev:backend"]
+run = "npm run dev --workspace=backend"
+
+[tasks."dev:frontend"]
+run = "npm run dev --workspace=frontend"
+
+[hooks]
+postinstall = "npm ci"

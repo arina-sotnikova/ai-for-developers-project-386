@@ -1,0 +1,14 @@
+amends "hk:/Config.pkl"
+
+hooks {
+  ["pre-commit"] {
+    steps {
+      ["lint"] {
+        check = "npm run lint"
+      }
+      ["format"] {
+        check = "npm run format:check"
+      }
+    }
+  }
+}
