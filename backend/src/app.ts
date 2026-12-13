@@ -1,8 +1,8 @@
 import Fastify from 'fastify'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyServerOptions } from 'fastify'
 
-const buildApp = (): FastifyInstance => {
-  const app = Fastify()
+const buildApp = (options: FastifyServerOptions = {}): FastifyInstance => {
+  const app = Fastify(options)
 
   app.get('/', async () => ({ status: 'ok' }))
 
