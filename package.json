@@ -1,0 +1,7 @@
+{
+  "name": "booking-a-call",
+  "private": true,
+  "workspaces": [
+    "backend"
+  ]
+}
