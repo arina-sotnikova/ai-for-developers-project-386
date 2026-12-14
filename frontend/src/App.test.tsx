@@ -36,7 +36,9 @@ test("shows the current booking information", () => {
       name: "Что доступно прямо сейчас",
     }),
   ).toBeTruthy();
-  expect(screen.getByText("Фиксированные 30-минутные слоты с 09:00 до 18:00")).toBeTruthy();
+  expect(
+    screen.getByText("Слоты с 09:00 до 18:00 по длительности выбранного типа встречи"),
+  ).toBeTruthy();
   expect(screen.getByText("Проверка конфликта при бронировании")).toBeTruthy();
   expect(screen.getByText("Просмотр предстоящих событий в отдельном разделе")).toBeTruthy();
 });
