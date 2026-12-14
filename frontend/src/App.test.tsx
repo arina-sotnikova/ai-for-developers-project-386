@@ -6,7 +6,7 @@ import App from "./App.tsx";
 
 afterEach(cleanup);
 
-test("shows the BookingService introduction", () => {
+function renderBookingService() {
   render(
     <MantineProvider env="test">
       <MemoryRouter>
@@ -14,7 +14,10 @@ test("shows the BookingService introduction", () => {
       </MemoryRouter>
     </MantineProvider>,
   );
+}
 
+test("shows the BookingService introduction", () => {
+  renderBookingService();
   expect(screen.getByRole("heading", { level: 1, name: "Быстрая запись на звонок" })).toBeTruthy();
   expect(screen.getByRole("heading", { level: 2, name: "Calendar" })).toBeTruthy();
   expect(
@@ -25,13 +28,7 @@ test("shows the BookingService introduction", () => {
 });
 
 test("shows the current booking information", () => {
-  render(
-    <MantineProvider env="test">
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    </MantineProvider>,
-  );
+  renderBookingService();
 
   expect(
     screen.getByRole("heading", {
@@ -45,25 +42,13 @@ test("shows the current booking information", () => {
 });
 
 test("provides a link to Booking", () => {
-  render(
-    <MantineProvider env="test">
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    </MantineProvider>,
-  );
+  renderBookingService();
 
   expect(screen.getByRole("link", { name: "Записаться" }).getAttribute("href")).toBe("/booking");
 });
 
 test("navigates Guest to the Booking placeholder", async () => {
-  render(
-    <MantineProvider env="test">
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    </MantineProvider>,
-  );
+  renderBookingService();
 
   fireEvent.click(screen.getByRole("link", { name: "Записаться" }));
 
