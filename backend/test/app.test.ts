@@ -56,6 +56,19 @@ test("GET /api/meeting-types returns an empty list", async () => {
   await app.close();
 });
 
+test("GET /api/owner/meetings returns an empty list", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/api/owner/meetings",
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual([]);
+  await app.close();
+});
+
 test("POST /api/meeting-types creates a meeting type and lists it", async () => {
   const app = buildApp();
 
@@ -254,6 +267,59 @@ test("POST /api/bookings creates a booking with its server-calculated end", asyn
     endsAt: "2026-12-15T06:45:00.000Z",
     guest: { name: "Анна Иванова", email: "anna@example.com" },
   });
+  await app.close();
+});
+
+test("GET /api/owner/meetings returns future bookings in ascending order with guest data", async () => {
+  let currentTime = new Date(FIXED_NOW);
+  const app = buildApp({ now: () => new Date(currentTime) });
+  const firstMeetingType = await createMeetingType(app, 15);
+  const secondMeetingType = await createMeetingType(app, 15);
+
+  await createBooking(app, firstMeetingType.json().id, "2026-12-15T06:15:00Z", {
+    name: "Анна Иванова",
+    email: "anna@example.com",
+  });
+  await createBooking(app, secondMeetingType.json().id, "2026-12-15T06:45:00Z", {
+    name: "Борис Петров",
+    email: "boris@example.com",
+  });
+  await createBooking(app, firstMeetingType.json().id, "2026-12-15T07:15:00Z", {
+    name: "Вера Сидорова",
+    email: "vera@example.com",
+  });
+  await createBooking(app, secondMeetingType.json().id, "2026-12-15T07:00:00Z", {
+    name: "Глеб Смирнов",
+    email: "gleb@example.com",
+  });
+
+  currentTime = new Date("2026-12-15T06:45:00Z");
+  const response = await app.inject({
+    method: "GET",
+    url: "/api/owner/meetings",
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual([
+    expect.objectContaining({
+      id: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      ),
+      meetingTypeId: secondMeetingType.json().id,
+      startsAt: "2026-12-15T07:00:00.000Z",
+      endsAt: "2026-12-15T07:15:00.000Z",
+      guest: { name: "Глеб Смирнов", email: "gleb@example.com" },
+    }),
+    expect.objectContaining({
+      id: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      ),
+      meetingTypeId: firstMeetingType.json().id,
+      startsAt: "2026-12-15T07:15:00.000Z",
+      endsAt: "2026-12-15T07:30:00.000Z",
+      guest: { name: "Вера Сидорова", email: "vera@example.com" },
+    }),
+  ]);
   await app.close();
 });
 

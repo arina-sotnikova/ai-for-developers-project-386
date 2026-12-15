@@ -2,7 +2,7 @@
 
 import type { RouteHandler } from 'fastify';
 
-import type { CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, ListMeetingTypesResponses, ListSlotsData, ListSlotsErrors, ListSlotsResponses } from './types.gen.js';
+import type { CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, ListMeetingTypesResponses, ListOwnerMeetingsResponses, ListSlotsData, ListSlotsErrors, ListSlotsResponses } from './types.gen.js';
 
 export type RouteHandlers = {
     createBooking: RouteHandler<{
@@ -15,6 +15,9 @@ export type RouteHandlers = {
     createMeetingType: RouteHandler<{
         Body: CreateMeetingTypeData['body'];
         Reply: CreateMeetingTypeErrors & CreateMeetingTypeResponses;
+    }>;
+    listOwnerMeetings: RouteHandler<{
+        Reply: ListOwnerMeetingsResponses;
     }>;
     listSlots: RouteHandler<{
         Querystring: ListSlotsData['query'];

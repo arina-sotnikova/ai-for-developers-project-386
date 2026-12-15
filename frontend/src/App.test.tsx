@@ -6,6 +6,7 @@ import {
   createBooking,
   createMeetingType,
   listMeetingTypes,
+  listOwnerMeetings,
   listSlots,
 } from "./api/generated/sdk.gen.ts";
 import type { Booking, MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
@@ -15,6 +16,7 @@ vi.mock("./api/generated/sdk.gen.ts", () => ({
   createBooking: vi.fn(),
   createMeetingType: vi.fn(),
   listMeetingTypes: vi.fn(),
+  listOwnerMeetings: vi.fn(),
   listSlots: vi.fn(),
 }));
 
@@ -28,6 +30,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   vi.mocked(listMeetingTypes).mockResolvedValue({ data: [], error: undefined });
+  vi.mocked(listOwnerMeetings).mockResolvedValue({ data: [], error: undefined });
   vi.mocked(listSlots).mockResolvedValue({ data: [], error: undefined });
 });
 
@@ -377,6 +380,46 @@ test("shows meeting type details in the Owner list", async () => {
   expect(screen.getByText("Обсудить проект")).toBeTruthy();
   expect(screen.getByText("Длительность")).toBeTruthy();
   expect(screen.getByText("30 минут")).toBeTruthy();
+});
+
+test("shows upcoming Owner meetings in Moscow time without guest email", async () => {
+  vi.stubEnv("TZ", "Pacific/Honolulu");
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [meetingType], error: undefined });
+  vi.mocked(listOwnerMeetings).mockResolvedValue({
+    data: [
+      {
+        id: "a7fd66c0-f2fd-4e50-a669-6109df2b1d5e",
+        meetingTypeId: meetingType.id,
+        startsAt: "2026-12-15T06:00:00.000Z",
+        endsAt: "2026-12-15T06:30:00.000Z",
+        guest: { name: "Анна Иванова", email: "anna@example.com" },
+      },
+    ],
+    error: undefined,
+  });
+
+  renderBookingService("/owner/meetings");
+
+  expect(await screen.findByRole("heading", { name: "Предстоящие встречи" })).toBeTruthy();
+  expect(screen.getByText("Тип встречи").nextElementSibling?.textContent).toBe("Консультация");
+  expect(screen.getByText("Дата").nextElementSibling?.textContent).toBe("15 декабря");
+  expect(screen.getByText("Время").nextElementSibling?.textContent).toBe("09:00");
+  expect(screen.getByText("Имя Гостя").nextElementSibling?.textContent).toBe("Анна Иванова");
+  expect(screen.queryByText("anna@example.com")).toBeNull();
+  expect(listOwnerMeetings).toHaveBeenCalledOnce();
+});
+
+test("shows the empty Owner upcoming meetings message", async () => {
+  renderBookingService("/owner/meetings");
+
+  expect(await screen.findByText("Предстоящих встреч пока нет.")).toBeTruthy();
+  expect(listOwnerMeetings).toHaveBeenCalledOnce();
 });
 
 test("keeps form values and shows a validation message when creation fails", async () => {

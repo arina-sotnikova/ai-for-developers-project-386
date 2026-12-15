@@ -136,6 +136,22 @@ export type CreateMeetingTypeResponses = {
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
 
+export type ListOwnerMeetingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/owner/meetings';
+};
+
+export type ListOwnerMeetingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<Booking>;
+};
+
+export type ListOwnerMeetingsResponse = ListOwnerMeetingsResponses[keyof ListOwnerMeetingsResponses];
+
 export type ListSlotsData = {
     body?: never;
     path?: never;
