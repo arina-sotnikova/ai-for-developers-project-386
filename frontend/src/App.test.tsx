@@ -1,15 +1,27 @@
 import { MantineProvider } from "@mantine/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createMeetingType, listMeetingTypes } from "./api/generated/sdk.gen.ts";
+import type { MeetingType } from "./api/generated/types.gen.ts";
 import App from "./App.tsx";
+
+vi.mock("./api/generated/sdk.gen.ts", () => ({
+  createMeetingType: vi.fn(),
+  listMeetingTypes: vi.fn(),
+}));
 
 afterEach(cleanup);
 
-function renderBookingService() {
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [], error: undefined });
+});
+
+function renderBookingService(path = "/") {
   render(
     <MantineProvider env="test">
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </MantineProvider>,
@@ -55,4 +67,104 @@ test("navigates Guest to the Booking placeholder", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Записаться" }));
 
   expect(await screen.findByText("Запись на звонок появится позже.")).toBeTruthy();
+});
+
+test("shows the empty Owner meeting type list and its create link", async () => {
+  renderBookingService("/owner/meeting-types");
+
+  expect(await screen.findByText("Типов встречи пока нет.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Типы встречи" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Создать тип встречи" }).getAttribute("href")).toBe(
+    "/owner/meeting-types/new",
+  );
+  expect(listMeetingTypes).toHaveBeenCalledOnce();
+});
+
+test("shows meeting type details in the Owner list", async () => {
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [meetingType], error: undefined });
+
+  renderBookingService("/owner/meeting-types");
+
+  expect(await screen.findByText("Консультация")).toBeTruthy();
+  expect(screen.getByText("Описание")).toBeTruthy();
+  expect(screen.getByText("Обсудить проект")).toBeTruthy();
+  expect(screen.getByText("Длительность")).toBeTruthy();
+  expect(screen.getByText("30 минут")).toBeTruthy();
+});
+
+test("keeps form values and shows a validation message when creation fails", async () => {
+  vi.mocked(createMeetingType).mockResolvedValue({
+    data: undefined,
+    error: {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Invalid meeting type",
+      },
+    },
+  });
+  renderBookingService("/owner/meeting-types/new");
+
+  expect(screen.getByLabelText(/^Название/)).toHaveProperty("required", true);
+  expect(screen.getByLabelText(/^Описание/)).toHaveProperty("required", true);
+  expect(screen.getByLabelText(/^Длительность/)).toHaveProperty("required", true);
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "15 минут",
+    "30 минут",
+    "45 минут",
+    "60 минут",
+  ]);
+
+  fireEvent.change(screen.getByLabelText(/^Название/), { target: { value: "Консультация" } });
+  fireEvent.change(screen.getByLabelText(/^Описание/), { target: { value: "Обсудить проект" } });
+  fireEvent.change(screen.getByLabelText(/^Длительность/), { target: { value: "30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+
+  expect(
+    await screen.findByText(
+      "Не удалось создать тип встречи. Проверьте введённые данные и попробуйте ещё раз.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByLabelText(/^Название/)).toHaveProperty("value", "Консультация");
+  expect(screen.getByLabelText(/^Описание/)).toHaveProperty("value", "Обсудить проект");
+  expect(screen.getByLabelText(/^Длительность/)).toHaveProperty("value", "30");
+});
+
+test("returns to the list with the created meeting type and confirmation", async () => {
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  vi.mocked(listMeetingTypes)
+    .mockResolvedValueOnce({ data: [], error: undefined })
+    .mockResolvedValueOnce({ data: [meetingType], error: undefined });
+  vi.mocked(createMeetingType).mockResolvedValue({ data: meetingType, error: undefined });
+  renderBookingService("/owner/meeting-types");
+
+  fireEvent.click(await screen.findByRole("link", { name: "Создать тип встречи" }));
+  fireEvent.change(screen.getByLabelText(/^Название/), { target: { value: meetingType.name } });
+  fireEvent.change(screen.getByLabelText(/^Описание/), {
+    target: { value: meetingType.description },
+  });
+  fireEvent.change(screen.getByLabelText(/^Длительность/), {
+    target: { value: String(meetingType.durationMinutes) },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Создать тип встречи" }));
+
+  expect(await screen.findByText("Тип встречи создан.")).toBeTruthy();
+  expect(await screen.findByText(meetingType.name)).toBeTruthy();
+  expect(createMeetingType).toHaveBeenCalledWith({
+    body: {
+      name: meetingType.name,
+      description: meetingType.description,
+      durationMinutes: meetingType.durationMinutes,
+    },
+  });
 });
