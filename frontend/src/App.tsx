@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Alert, Button, Container, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
+import { createBooking } from "./api/bookings.ts";
 import { createMeetingType, listMeetingTypes } from "./api/meeting-types.ts";
 import { listSlots } from "./api/slots.ts";
-import type { MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
+import type { Booking, MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
 import {
   formatBookingDate,
   formatGuestDate,
@@ -168,7 +169,11 @@ function BookingPage() {
         return;
       }
 
-      navigate("/booking/guest-details");
+      const meetingType = meetingTypes?.find((item) => item.id === selectedMeetingTypeId);
+      if (!meetingType) return;
+      navigate("/booking/guest-details", {
+        state: { meetingType, slot: selectedSlot, date: selectedDate },
+      });
     } catch {
       setAvailabilityFailed(true);
     } finally {
@@ -279,6 +284,180 @@ function BookingPage() {
         >
           Продолжить
         </Button>
+      </Container>
+    </main>
+  );
+}
+
+type GuestDetailsState = {
+  meetingType: MeetingType;
+  slot: TimeSlot;
+  date: string;
+};
+
+function isGuestDetailsState(value: unknown): value is GuestDetailsState {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<GuestDetailsState>;
+  return Boolean(state.meetingType?.id && state.slot?.startsAt && state.slot?.endsAt && state.date);
+}
+
+function GuestDetailsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const selection = isGuestDetailsState(location.state) ? location.state : undefined;
+  const [name, setName] = useState(() => sessionStorage.getItem("booking.guestName") ?? "");
+  const [email, setEmail] = useState(() => sessionStorage.getItem("booking.guestEmail") ?? "");
+  const [nameTouched, setNameTouched] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+
+  useEffect(() => {
+    if (
+      !selection ||
+      sessionStorage.getItem("booking.meetingTypeId") !== selection.meetingType.id
+    ) {
+      navigate("/booking", { replace: true });
+    }
+  }, [navigate, selection]);
+
+  if (!selection) return null;
+  const bookingSelection = selection;
+
+  const validName = name.trim().length > 0;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const nameError = !validName && (nameTouched || submitAttempted) ? "Введите имя." : "";
+  const emailError =
+    !email.trim() && (emailTouched || submitAttempted)
+      ? "Введите email."
+      : email.trim() && !validEmail && (emailTouched || submitAttempted)
+        ? "Введите корректный email."
+        : "";
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitAttempted(true);
+    setSubmissionError("");
+    if (!validName || !validEmail || submitting) return;
+
+    setSubmitting(true);
+    try {
+      const result = await createBooking({
+        meetingTypeId: bookingSelection.meetingType.id,
+        startsAt: bookingSelection.slot.startsAt,
+        guest: { name: name.trim(), email: email.trim() },
+      });
+
+      if (result.error || !result.data) {
+        const code = result.error && "error" in result.error ? result.error.error.code : undefined;
+        setSubmissionError(
+          code === "BOOKING_CONFLICT"
+            ? "Это время уже занято. Выберите другой слот."
+            : code === "VALIDATION_ERROR"
+              ? "Выбранное время больше недоступно. Вернитесь назад и выберите другой слот."
+              : "Не удалось создать Запись. Попробуйте ещё раз.",
+        );
+        return;
+      }
+
+      navigate("/booking/confirmation", {
+        state: { booking: result.data, meetingType: bookingSelection.meetingType },
+      });
+    } catch {
+      setSubmissionError("Не удалось создать Запись. Попробуйте ещё раз.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="page">
+      <Container>
+        <Title order={1}>Ваши данные</Title>
+        {submissionError && (
+          <Alert color="red" role="alert">
+            {submissionError}
+          </Alert>
+        )}
+        <form className="meeting-type-form" onSubmit={handleSubmit}>
+          <TextInput
+            label="Ваше имя"
+            required
+            value={name}
+            error={nameError}
+            onBlur={() => setNameTouched(true)}
+            onInvalid={() => setSubmitAttempted(true)}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setName(value);
+              sessionStorage.setItem("booking.guestName", value);
+            }}
+          />
+          <TextInput
+            label="Email"
+            type="email"
+            required
+            value={email}
+            error={emailError}
+            onBlur={() => setEmailTouched(true)}
+            onInvalid={() => setSubmitAttempted(true)}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setEmail(value);
+              sessionStorage.setItem("booking.guestEmail", value);
+            }}
+          />
+          <Button type="submit" disabled={!validName || !validEmail || submitting}>
+            Записаться
+          </Button>
+          <Button component={Link} to="/booking" variant="default">
+            Назад
+          </Button>
+        </form>
+      </Container>
+    </main>
+  );
+}
+
+type BookingConfirmationState = {
+  booking: Booking;
+  meetingType: MeetingType;
+};
+
+function isBookingConfirmationState(value: unknown): value is BookingConfirmationState {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<BookingConfirmationState>;
+  return Boolean(state.booking?.id && state.booking?.guest && state.meetingType?.name);
+}
+
+function BookingConfirmationPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const confirmation = isBookingConfirmationState(location.state) ? location.state : undefined;
+
+  useEffect(() => {
+    if (!confirmation) navigate("/booking", { replace: true });
+  }, [confirmation, navigate]);
+
+  if (!confirmation) return null;
+
+  return (
+    <main className="page">
+      <Container>
+        <Title order={1}>Запись подтверждена</Title>
+        <dl>
+          <dt>Тип встречи</dt>
+          <dd>{confirmation.meetingType.name}</dd>
+          <dt>Дата</dt>
+          <dd>{formatGuestDate(confirmation.booking.startsAt)}</dd>
+          <dt>Время</dt>
+          <dd>{formatGuestTime(confirmation.booking.startsAt)}</dd>
+          <dt>Имя</dt>
+          <dd>{confirmation.booking.guest.name}</dd>
+          <dt>Email</dt>
+          <dd>{confirmation.booking.guest.email}</dd>
+        </dl>
       </Container>
     </main>
   );
@@ -427,6 +606,8 @@ function App() {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/booking" element={<BookingPage />} />
+      <Route path="/booking/guest-details" element={<GuestDetailsPage />} />
+      <Route path="/booking/confirmation" element={<BookingConfirmationPage />} />
       <Route path="/owner/meeting-types" element={<OwnerMeetingTypesPage />} />
       <Route path="/owner/meeting-types/new" element={<NewOwnerMeetingTypePage />} />
     </Routes>

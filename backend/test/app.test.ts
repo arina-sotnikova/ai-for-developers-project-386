@@ -19,6 +19,19 @@ async function createMeetingType(
   });
 }
 
+async function createBooking(
+  app: ReturnType<typeof buildApp>,
+  meetingTypeId: string,
+  startsAt = "2026-12-15T06:15:00Z",
+  guest = { name: "Анна Иванова", email: "anna@example.com" },
+) {
+  return app.inject({
+    method: "POST",
+    url: "/api/bookings",
+    payload: { meetingTypeId, startsAt, guest },
+  });
+}
+
 test("GET / responds successfully", async () => {
   const app = buildApp();
   const response = await app.inject({
@@ -222,5 +235,127 @@ test("GET /api/slots returns 404 for an unknown meeting type", async () => {
       message: expect.any(String),
     },
   });
+  await app.close();
+});
+
+test("POST /api/bookings creates a booking with its server-calculated end", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const meetingType = await createMeetingType(app, 30);
+
+  const response = await createBooking(app, meetingType.json().id);
+
+  expect(response.statusCode).toBe(201);
+  expect(response.json()).toMatchObject({
+    id: expect.stringMatching(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    ),
+    meetingTypeId: meetingType.json().id,
+    startsAt: "2026-12-15T06:15:00.000Z",
+    endsAt: "2026-12-15T06:45:00.000Z",
+    guest: { name: "Анна Иванова", email: "anna@example.com" },
+  });
+  await app.close();
+});
+
+test("POST /api/bookings rejects invalid guest data and invalid starts", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const meetingType = await createMeetingType(app, 30);
+
+  const invalidGuest = await createBooking(app, meetingType.json().id, "2026-12-15T06:15:00Z", {
+    name: "",
+    email: "not-an-email",
+  });
+  const invalidStart = await createBooking(app, meetingType.json().id, "2026-12-15T06:10:00Z");
+
+  for (const response of [invalidGuest, invalidStart]) {
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: { code: "VALIDATION_ERROR", message: expect.any(String) },
+    });
+  }
+  await app.close();
+});
+
+test("POST /api/bookings returns 404 for an unknown meeting type", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+
+  const response = await createBooking(app, MEETING_TYPE_ID);
+
+  expect(response.statusCode).toBe(404);
+  expect(response.json()).toMatchObject({
+    error: { code: "MEETING_TYPE_NOT_FOUND", message: expect.any(String) },
+  });
+  await app.close();
+});
+
+test("POST /api/bookings rejects a 30-minute 10:30 Moscow booking overlapping a 60-minute 10:00 booking of another type", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const hourLong = await createMeetingType(app, 60);
+  const halfHour = await createMeetingType(app, 30);
+
+  const existing = await createBooking(app, hourLong.json().id, "2026-12-15T07:00:00Z");
+  const overlapping = await createBooking(app, halfHour.json().id, "2026-12-15T07:30:00Z");
+
+  expect(existing.statusCode).toBe(201);
+  expect(existing.json().endsAt).toBe("2026-12-15T08:00:00.000Z");
+  expect(overlapping.statusCode).toBe(409);
+  expect(overlapping.json()).toMatchObject({
+    error: { code: "BOOKING_CONFLICT", message: expect.any(String) },
+  });
+  await app.close();
+});
+
+test("POST /api/bookings allows adjacent bookings", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const meetingType = await createMeetingType(app, 30);
+
+  const first = await createBooking(app, meetingType.json().id, "2026-12-15T06:15:00Z");
+  const adjacent = await createBooking(app, meetingType.json().id, "2026-12-15T06:45:00Z");
+
+  expect(first.statusCode).toBe(201);
+  expect(adjacent.statusCode).toBe(201);
+  await app.close();
+});
+
+test("simultaneous POST /api/bookings requests create only one booking", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const meetingType = await createMeetingType(app, 30);
+
+  const responses = await Promise.all([
+    createBooking(app, meetingType.json().id),
+    createBooking(app, meetingType.json().id),
+  ]);
+
+  expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 409]);
+  await app.close();
+});
+
+test("GET /api/slots excludes slots overlapping a booking", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const bookedMeetingType = await createMeetingType(app, 60);
+  const requestedMeetingType = await createMeetingType(app, 30);
+
+  await createBooking(app, bookedMeetingType.json().id, "2026-12-15T07:00:00Z");
+  const response = await app.inject({
+    method: "GET",
+    url: `/api/slots?meetingTypeId=${requestedMeetingType.json().id}&date=2026-12-15`,
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().map((slot: { startsAt: string }) => slot.startsAt)).not.toContain(
+    "2026-12-15T06:45:00.000Z",
+  );
+  expect(response.json().map((slot: { startsAt: string }) => slot.startsAt)).not.toContain(
+    "2026-12-15T07:00:00.000Z",
+  );
+  expect(response.json().map((slot: { startsAt: string }) => slot.startsAt)).not.toContain(
+    "2026-12-15T07:30:00.000Z",
+  );
+  expect(response.json().map((slot: { startsAt: string }) => slot.startsAt)).toContain(
+    "2026-12-15T06:30:00.000Z",
+  );
+  expect(response.json().map((slot: { startsAt: string }) => slot.startsAt)).toContain(
+    "2026-12-15T08:00:00.000Z",
+  );
   await app.close();
 });

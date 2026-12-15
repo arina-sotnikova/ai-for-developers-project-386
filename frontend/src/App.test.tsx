@@ -2,11 +2,17 @@ import { MantineProvider } from "@mantine/core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createMeetingType, listMeetingTypes, listSlots } from "./api/generated/sdk.gen.ts";
-import type { MeetingType } from "./api/generated/types.gen.ts";
+import {
+  createBooking,
+  createMeetingType,
+  listMeetingTypes,
+  listSlots,
+} from "./api/generated/sdk.gen.ts";
+import type { Booking, MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
 import App from "./App.tsx";
 
 vi.mock("./api/generated/sdk.gen.ts", () => ({
+  createBooking: vi.fn(),
   createMeetingType: vi.fn(),
   listMeetingTypes: vi.fn(),
   listSlots: vi.fn(),
@@ -20,9 +26,9 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   vi.mocked(listMeetingTypes).mockResolvedValue({ data: [], error: undefined });
   vi.mocked(listSlots).mockResolvedValue({ data: [], error: undefined });
-  sessionStorage.clear();
 });
 
 function renderBookingService(path = "/") {
@@ -33,6 +39,44 @@ function renderBookingService(path = "/") {
       </MemoryRouter>
     </MantineProvider>,
   );
+}
+
+async function openGuestDetails() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T06:00:00Z"));
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  const slot: TimeSlot = {
+    startsAt: "2026-12-15T06:15:00.000Z",
+    endsAt: "2026-12-15T06:45:00.000Z",
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [meetingType], error: undefined });
+  vi.mocked(listSlots).mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: query.date === "2026-12-15" ? [slot] : [],
+      error: undefined,
+    }),
+  );
+  renderBookingService("/booking");
+
+  fireEvent.click(await screen.findByRole("button", { name: /Консультация/ }));
+  const dateButton = await screen.findByRole("button", { name: "15 декабря" });
+  await waitFor(() => expect(dateButton).toHaveProperty("disabled", false));
+  fireEvent.click(dateButton);
+  const guestTime = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(slot.startsAt));
+  fireEvent.click(await screen.findByRole("button", { name: guestTime }));
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+
+  expect(await screen.findByLabelText(/^Ваше имя/)).toBeTruthy();
+  return { meetingType, slot, guestTime };
 }
 
 test("shows the BookingService introduction", () => {
@@ -404,4 +448,119 @@ test("returns to the list with the created meeting type and confirmation", async
       durationMinutes: meetingType.durationMinutes,
     },
   });
+});
+
+test("validates guest details and submits the booking to the confirmation page", async () => {
+  vi.stubEnv("TZ", "Pacific/Honolulu");
+  const { meetingType, slot } = await openGuestDetails();
+  const booking: Booking = {
+    id: "a7fd66c0-f2fd-4e50-a669-6109df2b1d5e",
+    meetingTypeId: meetingType.id,
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    guest: { name: "Анна Иванова", email: "anna@example.com" },
+  };
+  vi.mocked(createBooking).mockResolvedValue({ data: booking, error: undefined });
+  const nameInput = screen.getByLabelText(/^Ваше имя/);
+  const emailInput = screen.getByLabelText(/^Email/);
+
+  fireEvent.blur(nameInput);
+  fireEvent.blur(emailInput);
+  expect(await screen.findByText("Введите имя.")).toBeTruthy();
+  expect(screen.getByText("Введите email.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Записаться" })).toHaveProperty("disabled", true);
+
+  fireEvent.change(nameInput, { target: { value: "Анна Иванова" } });
+  fireEvent.change(emailInput, { target: { value: "not-an-email" } });
+  fireEvent.blur(emailInput);
+  expect(await screen.findByText("Введите корректный email.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Записаться" })).toHaveProperty("disabled", true);
+
+  fireEvent.change(emailInput, { target: { value: "anna@example.com" } });
+  fireEvent.keyDown(emailInput, { key: "Enter", code: "Enter", charCode: 13 });
+  fireEvent.submit(nameInput.closest("form")!);
+
+  expect(await screen.findByRole("heading", { name: "Запись подтверждена" })).toBeTruthy();
+  expect(screen.getByText("Консультация")).toBeTruthy();
+  const expectedDate = new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "long",
+  }).format(new Date(slot.startsAt));
+  const expectedTime = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(slot.startsAt));
+  expect(screen.getByText("Дата").nextElementSibling?.textContent).toBe(expectedDate);
+  expect(screen.getByText("Время").nextElementSibling?.textContent).toBe(expectedTime);
+  expect(screen.getByText("Анна Иванова")).toBeTruthy();
+  expect(screen.getByText("anna@example.com")).toBeTruthy();
+  expect(createBooking).toHaveBeenCalledWith({
+    body: {
+      meetingTypeId: meetingType.id,
+      startsAt: slot.startsAt,
+      guest: { name: "Анна Иванова", email: "anna@example.com" },
+    },
+  });
+});
+
+test("returns to Booking when guest details are opened without a selected slot", async () => {
+  renderBookingService("/booking/guest-details");
+
+  expect(await screen.findByRole("heading", { name: "Выберите тип встречи" })).toBeTruthy();
+  expect(screen.queryByLabelText(/^Ваше имя/)).toBeNull();
+});
+
+test.each([
+  ["BOOKING_CONFLICT", "Это время уже занято. Выберите другой слот."],
+  [
+    "VALIDATION_ERROR",
+    "Выбранное время больше недоступно. Вернитесь назад и выберите другой слот.",
+  ],
+] as const)("keeps guest data and explains a %s response", async (code, message) => {
+  const { guestTime } = await openGuestDetails();
+  const error =
+    code === "BOOKING_CONFLICT"
+      ? {
+          error: {
+            code: "BOOKING_CONFLICT" as const,
+            message: "do not show this technical message",
+          },
+        }
+      : {
+          error: {
+            code: "VALIDATION_ERROR" as const,
+            message: "do not show this technical message",
+          },
+        };
+  vi.mocked(createBooking).mockResolvedValue({
+    data: undefined,
+    error,
+  });
+  fireEvent.change(screen.getByLabelText(/^Ваше имя/), {
+    target: { value: "Анна Иванова" },
+  });
+  fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "anna@example.com" } });
+  fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.queryByText("do not show this technical message")).toBeNull();
+  expect(screen.getByLabelText(/^Ваше имя/)).toHaveProperty("value", "Анна Иванова");
+  expect(screen.getByLabelText(/^Email/)).toHaveProperty("value", "anna@example.com");
+
+  fireEvent.click(screen.getByRole("link", { name: "Назад" }));
+  expect(await screen.findByRole("heading", { name: "Выберите тип встречи" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Консультация/ }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+  expect(screen.queryByText(/^Выбранная дата:/)).toBeNull();
+  expect(screen.queryByText("Выбранное время:")).toBeNull();
+  const dateButton = screen.getByRole("button", { name: "15 декабря" });
+  await waitFor(() => expect(dateButton).toHaveProperty("disabled", false));
+  fireEvent.click(dateButton);
+  fireEvent.click(await screen.findByRole("button", { name: guestTime }));
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+
+  expect(await screen.findByLabelText(/^Ваше имя/)).toHaveProperty("value", "Анна Иванова");
+  expect(screen.getByLabelText(/^Email/)).toHaveProperty("value", "anna@example.com");
 });

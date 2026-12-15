@@ -30,6 +30,31 @@ model TimeSlot {
   endsAt: utcDateTime;
 }
 
+model Guest {
+  @minLength(1)
+  @pattern(".*\\S.*")
+  name: string;
+  @format("email")
+  email: string;
+}
+
+model Booking {
+  @format("uuid")
+  id: string;
+  @format("uuid")
+  meetingTypeId: string;
+  startsAt: utcDateTime;
+  endsAt: utcDateTime;
+  guest: Guest;
+}
+
+model CreateBookingRequest {
+  @format("uuid")
+  meetingTypeId: string;
+  startsAt: utcDateTime;
+  guest: Guest;
+}
+
 model ValidationError {
   error: {
     code: "VALIDATION_ERROR";
@@ -42,6 +67,36 @@ model NotFoundError {
     code: "MEETING_TYPE_NOT_FOUND";
     message: string;
   };
+}
+
+model BookingConflictError {
+  error: {
+    code: "BOOKING_CONFLICT";
+    message: string;
+  };
+}
+
+@route("/api/bookings")
+namespace Bookings {
+  @post
+  @operationId("createBooking")
+  op create(@body request: CreateBookingRequest):
+    | {
+        @statusCode _: 201;
+        @body booking: Booking;
+      }
+    | {
+        @statusCode _: 400;
+        @body error: ValidationError;
+      }
+    | {
+        @statusCode _: 404;
+        @body error: NotFoundError;
+      }
+    | {
+        @statusCode _: 409;
+        @body error: BookingConflictError;
+      };
 }
 
 @route("/api/meeting-types")
