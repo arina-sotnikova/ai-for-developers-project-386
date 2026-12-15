@@ -47,6 +47,12 @@ run = "npm run format"
 [tasks.build]
 run = "npm run build --workspace=frontend"
 
+[tasks."browser:install"]
+run = "npm run browser:install"
+
+[tasks."test:browser"]
+run = "npm run test:browser"
+
 [tasks."dev:backend"]
 run = "npm run dev --workspace=backend"
 

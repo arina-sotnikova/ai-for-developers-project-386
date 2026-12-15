@@ -16,15 +16,18 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "npm run fmt --workspaces --if-present",
-    "format:check": "npm run fmt:check --workspaces --if-present"
+    "format:check": "npm run fmt:check --workspaces --if-present",
+    "browser:install": "npm exec -- playwright install chromium",
+    "test:browser": "npm exec -- playwright test"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.66.0",
     "@typespec/compiler": "1.19.0",
     "@typespec/http": "1.19.0",
     "@typespec/openapi": "1.19.0",
     "@typespec/openapi3": "1.19.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "oxfmt": "^0.82.0"
+    "oxfmt": "^0.82.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }
