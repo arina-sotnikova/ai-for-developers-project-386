@@ -12,7 +12,22 @@ run = "npm ci"
 
 [tasks.check]
 description = "Run all checks"
-depends = ["lint", "typecheck", "test", "format:check"]
+run = "npm run check"
+
+[tasks.generate]
+run = "npm run generate"
+
+[tasks."generate:openapi"]
+run = "npm run generate:openapi"
+
+[tasks."generate:sdk"]
+run = "npm run generate:sdk"
+
+[tasks."generate:server"]
+run = "npm run generate:server"
+
+[tasks."generate:check"]
+run = "npm run generate:check"
 
 [tasks.lint]
 run = "npm run lint"

@@ -1,0 +1,55 @@
+import "@typespec/http";
+import "@typespec/openapi";
+import "@typespec/openapi3";
+
+using TypeSpec.Http;
+using TypeSpec.OpenAPI;
+
+@service(#{ title: "Booking API" })
+@server("http://localhost:3000", "Booking API")
+namespace BookingApi;
+
+model MeetingType {
+  @format("uuid")
+  id: string;
+  name: string;
+  description: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+}
+
+model CreateMeetingTypeRequest {
+  @minLength(1)
+  name: string;
+  @minLength(1)
+  description: string;
+  durationMinutes: 15 | 30 | 45 | 60;
+}
+
+model ValidationError {
+  error: {
+    code: "VALIDATION_ERROR";
+    message: string;
+  };
+}
+
+@route("/api/meeting-types")
+namespace MeetingTypes {
+  @get
+  @operationId("listMeetingTypes")
+  op list(): {
+    @statusCode _: 200;
+    @body items: MeetingType[];
+  };
+
+  @post
+  @operationId("createMeetingType")
+  op create(@body request: CreateMeetingTypeRequest):
+    | {
+        @statusCode _: 201;
+        @body meetingType: MeetingType;
+      }
+    | {
+        @statusCode _: 400;
+        @body error: ValidationError;
+      };
+}
