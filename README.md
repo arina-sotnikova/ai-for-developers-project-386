@@ -54,6 +54,7 @@ Cal.com это сервис, где пользователь публикует 
 - Frontend: React, Vite, Mantine, React Router
 - Проверки: Oxlint, Oxfmt, TypeScript, Vitest, Playwright Test
 - Окружение: mise, hk, pitchfork
+- Релизы: release-please
 
 ## Установка
 
