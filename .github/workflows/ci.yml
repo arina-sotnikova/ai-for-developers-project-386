@@ -10,4 +10,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
       - run: mise run install
+      - run: npm exec -- playwright install --with-deps chromium
       - run: mise run check
+      - run: mise run test:browser

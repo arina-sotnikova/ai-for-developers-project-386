@@ -6,13 +6,28 @@
     "frontend"
   ],
   "scripts": {
+    "check": "npm run generate:check && npm run lint && npm run typecheck && npm test && npm run format:check",
+    "generate": "npm run generate:openapi && npm run generate:sdk && npm run generate:server",
+    "generate:openapi": "tsp compile contract/main.tsp --emit @typespec/openapi3 --output-dir generated/openapi",
+    "generate:sdk": "openapi-ts -f openapi-ts.sdk.config.ts",
+    "generate:server": "openapi-ts -f openapi-ts.server.config.ts",
+    "generate:check": "node scripts/generate-check.mjs",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "npm run fmt --workspaces --if-present",
-    "format:check": "npm run fmt:check --workspaces --if-present"
+    "format:check": "npm run fmt:check --workspaces --if-present",
+    "browser:install": "npm exec -- playwright install chromium",
+    "test:browser": "npm exec -- playwright test"
   },
   "devDependencies": {
-    "oxfmt": "^0.82.0"
+    "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.66.0",
+    "@typespec/compiler": "1.19.0",
+    "@typespec/http": "1.19.0",
+    "@typespec/openapi": "1.19.0",
+    "@typespec/openapi3": "1.19.0",
+    "oxfmt": "^0.82.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }
