@@ -3,12 +3,15 @@ import { Alert, Button, Container, Text, Textarea, TextInput, Title } from "@man
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import { createBooking } from "./api/bookings.ts";
 import { createMeetingType, listMeetingTypes } from "./api/meeting-types.ts";
+import { listOwnerMeetings } from "./api/owner-meetings.ts";
 import { listSlots } from "./api/slots.ts";
 import type { Booking, MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
 import {
   formatBookingDate,
   formatGuestDate,
   formatGuestTime,
+  formatOwnerDate,
+  formatOwnerTime,
   getBookingDates,
   isWorkingDay,
 } from "./booking-calendar.ts";
@@ -519,6 +522,66 @@ function OwnerMeetingTypesPage() {
   );
 }
 
+function OwnerMeetingsPage() {
+  const [bookings, setBookings] = useState<Booking[]>();
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void Promise.all([listOwnerMeetings(), listMeetingTypes()])
+      .then(([bookingsResult, meetingTypesResult]) => {
+        if (!active) return;
+        if (!bookingsResult.data || !meetingTypesResult.data) {
+          setLoadFailed(true);
+          return;
+        }
+
+        setBookings(bookingsResult.data);
+        setMeetingTypes(meetingTypesResult.data);
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <main className="page">
+      <Container>
+        <Title order={1}>Предстоящие встречи</Title>
+        {loadFailed && <Text role="alert">Не удалось загрузить предстоящие встречи.</Text>}
+        {bookings?.length === 0 && <Text>Предстоящих встреч пока нет.</Text>}
+        {bookings && bookings.length > 0 && meetingTypes && (
+          <ul className="meeting-type-list">
+            {bookings.map((booking) => (
+              <li key={booking.id}>
+                <dl>
+                  <dt>Тип встречи</dt>
+                  <dd>
+                    {meetingTypes.find((meetingType) => meetingType.id === booking.meetingTypeId)
+                      ?.name ?? "Неизвестный тип встречи"}
+                  </dd>
+                  <dt>Дата</dt>
+                  <dd>{formatOwnerDate(booking.startsAt)}</dd>
+                  <dt>Время</dt>
+                  <dd>{formatOwnerTime(booking.startsAt)}</dd>
+                  <dt>Имя Гостя</dt>
+                  <dd>{booking.guest.name}</dd>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Container>
+    </main>
+  );
+}
+
 function parseDuration(value: string): MeetingType["durationMinutes"] {
   switch (value) {
     case "15":
@@ -608,6 +671,7 @@ function App() {
       <Route path="/booking" element={<BookingPage />} />
       <Route path="/booking/guest-details" element={<GuestDetailsPage />} />
       <Route path="/booking/confirmation" element={<BookingConfirmationPage />} />
+      <Route path="/owner/meetings" element={<OwnerMeetingsPage />} />
       <Route path="/owner/meeting-types" element={<OwnerMeetingTypesPage />} />
       <Route path="/owner/meeting-types/new" element={<NewOwnerMeetingTypePage />} />
     </Routes>

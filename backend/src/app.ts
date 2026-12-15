@@ -21,6 +21,13 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
     listMeetingTypes(_request, reply) {
       reply.code(200).send(meetingTypes);
     },
+    listOwnerMeetings(_request, reply) {
+      const currentTime = now().getTime();
+      const upcomingMeetings = bookings
+        .filter((booking) => Date.parse(booking.startsAt) > currentTime)
+        .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt));
+      reply.code(200).send(upcomingMeetings);
+    },
     createMeetingType(request, reply) {
       const meetingType: MeetingType = {
         id: randomUUID(),

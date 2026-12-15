@@ -142,3 +142,13 @@ namespace Slots {
         @body error: NotFoundError;
       };
 }
+
+@route("/api/owner/meetings")
+namespace OwnerMeetings {
+  @get
+  @operationId("listOwnerMeetings")
+  op list(): {
+    @statusCode _: 200;
+    @body meetings: Booking[];
+  };
+}

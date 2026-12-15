@@ -58,3 +58,20 @@ export function formatGuestDate(startsAt: string): string {
     month: "long",
   }).format(new Date(startsAt));
 }
+
+export function formatOwnerDate(startsAt: string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    timeZone: OWNER_TIME_ZONE,
+  }).format(new Date(startsAt));
+}
+
+export function formatOwnerTime(startsAt: string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: OWNER_TIME_ZONE,
+  }).format(new Date(startsAt));
+}
