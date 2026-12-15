@@ -1,8 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Alert, Button, Container, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import { createMeetingType, listMeetingTypes } from "./api/meeting-types.ts";
-import type { MeetingType } from "./api/generated/types.gen.ts";
+import { listSlots } from "./api/slots.ts";
+import type { MeetingType, TimeSlot } from "./api/generated/types.gen.ts";
+import {
+  formatBookingDate,
+  formatGuestDate,
+  formatGuestTime,
+  getBookingDates,
+  isWorkingDay,
+} from "./booking-calendar.ts";
 
 function HomePage() {
   return (
@@ -40,6 +48,17 @@ function BookingPage() {
   const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState(() =>
     sessionStorage.getItem("booking.meetingTypeId"),
   );
+  const [slotsByDate, setSlotsByDate] = useState<Record<string, TimeSlot[]>>({});
+  const [selectedDate, setSelectedDate] = useState<string>();
+  const [selectedSlot, setSelectedSlot] = useState<TimeSlot>();
+  const [availabilityFailed, setAvailabilityFailed] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(() =>
+    Boolean(sessionStorage.getItem("booking.meetingTypeId")),
+  );
+  const [rechecking, setRechecking] = useState(false);
+  const [slotDisappeared, setSlotDisappeared] = useState(false);
+  const navigate = useNavigate();
+  const bookingDates = useMemo(() => getBookingDates(), []);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +79,8 @@ function BookingPage() {
         ) {
           sessionStorage.removeItem("booking.meetingTypeId");
           setSelectedMeetingTypeId(null);
+          setAvailabilityLoading(false);
+          setSlotsByDate({});
         }
       })
       .catch(() => {
@@ -71,9 +92,88 @@ function BookingPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedMeetingTypeId) return;
+
+    let active = true;
+
+    void Promise.all(
+      bookingDates.map(async (date) => {
+        const result = await listSlots(selectedMeetingTypeId, date);
+        return { date, result };
+      }),
+    )
+      .then((results) => {
+        if (!active) return;
+        if (results.some(({ result }) => result.error || !result.data)) {
+          setAvailabilityFailed(true);
+          setSlotsByDate({});
+          return;
+        }
+
+        setSlotsByDate(
+          Object.fromEntries(
+            results.map(({ date, result }) => [date, result.data ?? []]),
+          ) as Record<string, TimeSlot[]>,
+        );
+      })
+      .catch(() => {
+        if (active) setAvailabilityFailed(true);
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bookingDates, selectedMeetingTypeId]);
+
   function selectMeetingType(meetingTypeId: string) {
+    if (meetingTypeId === selectedMeetingTypeId) return;
     sessionStorage.setItem("booking.meetingTypeId", meetingTypeId);
     setSelectedMeetingTypeId(meetingTypeId);
+    setAvailabilityLoading(true);
+    setAvailabilityFailed(false);
+    setSlotsByDate({});
+    setSelectedDate(undefined);
+    setSelectedSlot(undefined);
+    setSlotDisappeared(false);
+  }
+
+  function selectDate(date: string) {
+    setSelectedDate(date);
+    setSelectedSlot(undefined);
+    setSlotDisappeared(false);
+  }
+
+  async function continueToGuestDetails() {
+    if (!selectedMeetingTypeId || !selectedDate || !selectedSlot) return;
+
+    setRechecking(true);
+    setSlotDisappeared(false);
+    try {
+      const result = await listSlots(selectedMeetingTypeId, selectedDate);
+      const stillAvailable = result.data?.some((slot) => slot.startsAt === selectedSlot.startsAt);
+
+      if (result.error || !result.data) {
+        setAvailabilityFailed(true);
+        return;
+      }
+
+      if (!stillAvailable) {
+        setSlotsByDate((currentSlots) => ({ ...currentSlots, [selectedDate]: result.data }));
+        setSelectedSlot(undefined);
+        setSlotDisappeared(true);
+        return;
+      }
+
+      navigate("/booking/guest-details");
+    } catch {
+      setAvailabilityFailed(true);
+    } finally {
+      setRechecking(false);
+    }
   }
 
   return (
@@ -90,6 +190,7 @@ function BookingPage() {
                   type="button"
                   className="meeting-type-option"
                   aria-pressed={selectedMeetingTypeId === meetingType.id}
+                  disabled={rechecking}
                   onClick={() => selectMeetingType(meetingType.id)}
                 >
                   <Title order={2}>{meetingType.name}</Title>
@@ -100,6 +201,84 @@ function BookingPage() {
             ))}
           </ul>
         )}
+        {selectedMeetingTypeId &&
+          meetingTypes?.some((item) => item.id === selectedMeetingTypeId) && (
+            <section aria-labelledby="booking-calendar-heading">
+              <Title id="booking-calendar-heading" order={2}>
+                Выберите день
+              </Title>
+              {availabilityFailed && (
+                <Text role="alert">Не удалось загрузить свободные слоты.</Text>
+              )}
+              <div className="booking-calendar">
+                {bookingDates.map((date) => {
+                  const slots = slotsByDate[date] ?? [];
+                  const unavailable = !isWorkingDay(date) || slots.length === 0;
+
+                  return (
+                    <Button
+                      key={date}
+                      type="button"
+                      variant={selectedDate === date ? "filled" : "default"}
+                      aria-pressed={selectedDate === date}
+                      disabled={availabilityLoading || rechecking || unavailable}
+                      onClick={() => selectDate(date)}
+                    >
+                      {formatBookingDate(date)}
+                    </Button>
+                  );
+                })}
+              </div>
+              {selectedDate && (
+                <section aria-label="Свободные слоты выбранного дня">
+                  <Text role="status">Свободно: {slotsByDate[selectedDate]?.length ?? 0}</Text>
+                  <Text>
+                    Выбранная дата:{" "}
+                    {selectedSlot
+                      ? formatGuestDate(selectedSlot.startsAt)
+                      : formatBookingDate(selectedDate)}
+                  </Text>
+                  <div className="booking-slots">
+                    {(slotsByDate[selectedDate] ?? []).map((slot) => (
+                      <Button
+                        key={slot.startsAt}
+                        type="button"
+                        variant={selectedSlot?.startsAt === slot.startsAt ? "filled" : "default"}
+                        aria-pressed={selectedSlot?.startsAt === slot.startsAt}
+                        disabled={rechecking}
+                        onClick={() => {
+                          setSelectedSlot(slot);
+                          setSlotDisappeared(false);
+                        }}
+                      >
+                        {formatGuestTime(slot.startsAt)}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {selectedSlot && (
+                <Text>Выбранное время: {formatGuestTime(selectedSlot.startsAt)}</Text>
+              )}
+              {slotDisappeared && (
+                <Text role="alert">Это время уже занято. Выберите другой слот.</Text>
+              )}
+            </section>
+          )}
+        <Button
+          type="button"
+          disabled={
+            availabilityLoading ||
+            rechecking ||
+            !selectedMeetingTypeId ||
+            !selectedDate ||
+            !selectedSlot ||
+            !slotsByDate[selectedDate]?.some((slot) => slot.startsAt === selectedSlot.startsAt)
+          }
+          onClick={() => void continueToGuestDetails()}
+        >
+          Продолжить
+        </Button>
       </Container>
     </main>
   );

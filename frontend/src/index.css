@@ -65,6 +65,14 @@ body {
   border-color: #fd7e14;
 }
 
+.booking-calendar,
+.booking-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
 @media (max-width: 48rem) {
   .home-layout {
     grid-template-columns: 1fr;

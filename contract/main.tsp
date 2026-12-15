@@ -25,9 +25,21 @@ model CreateMeetingTypeRequest {
   durationMinutes: 15 | 30 | 45 | 60;
 }
 
+model TimeSlot {
+  startsAt: utcDateTime;
+  endsAt: utcDateTime;
+}
+
 model ValidationError {
   error: {
     code: "VALIDATION_ERROR";
+    message: string;
+  };
+}
+
+model NotFoundError {
+  error: {
+    code: "MEETING_TYPE_NOT_FOUND";
     message: string;
   };
 }
@@ -51,5 +63,27 @@ namespace MeetingTypes {
     | {
         @statusCode _: 400;
         @body error: ValidationError;
+  };
+}
+
+@route("/api/slots")
+namespace Slots {
+  @get
+  @operationId("listSlots")
+  op list(
+    @query
+    @format("uuid")
+    meetingTypeId: string,
+    @query
+    @format("date")
+    date: string,
+  ):
+    | {
+        @statusCode _: 200;
+        @body slots: TimeSlot[];
+      }
+    | {
+        @statusCode _: 404;
+        @body error: NotFoundError;
       };
 }
