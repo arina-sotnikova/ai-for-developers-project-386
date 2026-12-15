@@ -87,9 +87,7 @@ test("shows the BookingService introduction", () => {
   expect(screen.getByRole("heading", { level: 1, name: "Быстрая запись на звонок" })).toBeTruthy();
   expect(screen.getByRole("heading", { level: 2, name: "Calendar" })).toBeTruthy();
   expect(
-    screen.getByText(
-      "Один экран, понятные слоты, быстрая бронь. Выберите время и запишитесь на звонок без лишних шагов",
-    ),
+    screen.getByText("Выберите тип встречи и время, укажите имя и email — и запишитесь на звонок."),
   ).toBeTruthy();
 });
 

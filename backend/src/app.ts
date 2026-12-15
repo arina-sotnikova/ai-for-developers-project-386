@@ -6,6 +6,7 @@ import openapiGlue from "fastify-openapi-glue";
 import type { RouteHandlers } from "./generated/fastify.gen.ts";
 import type { Booking, MeetingType } from "./generated/types.gen.ts";
 import { createAvailableSlots } from "./slots.ts";
+import { intervalsOverlap } from "./time-interval.ts";
 
 type AppOptions = FastifyServerOptions & {
   now?: () => Date;
@@ -84,8 +85,13 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
       }
 
       const endsAt = startsAt + meetingType.durationMinutes * 60 * 1000;
-      const overlaps = bookings.some(
-        (booking) => startsAt < Date.parse(booking.endsAt) && endsAt > Date.parse(booking.startsAt),
+      const overlaps = bookings.some((booking) =>
+        intervalsOverlap(
+          startsAt,
+          endsAt,
+          Date.parse(booking.startsAt),
+          Date.parse(booking.endsAt),
+        ),
       );
       if (overlaps) {
         reply.code(409).send({
@@ -123,10 +129,13 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
 
       const availableSlots = createAvailableSlots(meetingType, request.query.date, now()).filter(
         (slot) =>
-          !bookings.some(
-            (booking) =>
-              Date.parse(slot.startsAt) < Date.parse(booking.endsAt) &&
-              Date.parse(slot.endsAt) > Date.parse(booking.startsAt),
+          !bookings.some((booking) =>
+            intervalsOverlap(
+              Date.parse(slot.startsAt),
+              Date.parse(slot.endsAt),
+              Date.parse(booking.startsAt),
+              Date.parse(booking.endsAt),
+            ),
           ),
       );
       reply.code(200).send(availableSlots);
