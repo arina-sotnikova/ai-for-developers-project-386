@@ -35,10 +35,71 @@ function HomePage() {
 }
 
 function BookingPage() {
+  const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState(() =>
+    sessionStorage.getItem("booking.meetingTypeId"),
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    void listMeetingTypes()
+      .then((result) => {
+        if (!active) return;
+        if (!result.data) {
+          setLoadFailed(true);
+          return;
+        }
+
+        setMeetingTypes(result.data);
+        const savedMeetingTypeId = sessionStorage.getItem("booking.meetingTypeId");
+        if (
+          savedMeetingTypeId &&
+          !result.data.some((meetingType) => meetingType.id === savedMeetingTypeId)
+        ) {
+          sessionStorage.removeItem("booking.meetingTypeId");
+          setSelectedMeetingTypeId(null);
+        }
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function selectMeetingType(meetingTypeId: string) {
+    sessionStorage.setItem("booking.meetingTypeId", meetingTypeId);
+    setSelectedMeetingTypeId(meetingTypeId);
+  }
+
   return (
     <main className="page">
       <Container>
-        <Text>Запись на звонок появится позже.</Text>
+        <Title order={1}>Выберите тип встречи</Title>
+        {loadFailed && <Text role="alert">Не удалось загрузить типы встречи.</Text>}
+        {meetingTypes?.length === 0 && <Text>Пока нет доступных типов встречи.</Text>}
+        {meetingTypes && meetingTypes.length > 0 && (
+          <ul className="meeting-type-list">
+            {meetingTypes.map((meetingType) => (
+              <li key={meetingType.id}>
+                <button
+                  type="button"
+                  className="meeting-type-option"
+                  aria-pressed={selectedMeetingTypeId === meetingType.id}
+                  onClick={() => selectMeetingType(meetingType.id)}
+                >
+                  <Title order={2}>{meetingType.name}</Title>
+                  <Text>{meetingType.description}</Text>
+                  <Text>{meetingType.durationMinutes} минут</Text>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Container>
     </main>
   );

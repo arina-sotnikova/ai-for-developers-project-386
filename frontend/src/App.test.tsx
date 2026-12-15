@@ -16,6 +16,7 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listMeetingTypes).mockResolvedValue({ data: [], error: undefined });
+  sessionStorage.clear();
 });
 
 function renderBookingService(path = "/") {
@@ -61,12 +62,61 @@ test("provides a link to Booking", () => {
   expect(screen.getByRole("link", { name: "Записаться" }).getAttribute("href")).toBe("/booking");
 });
 
-test("navigates Guest to the Booking placeholder", async () => {
+test("shows the empty meeting type catalog on Booking", async () => {
   renderBookingService();
 
   fireEvent.click(screen.getByRole("link", { name: "Записаться" }));
 
-  expect(await screen.findByText("Запись на звонок появится позже.")).toBeTruthy();
+  expect(await screen.findByText("Пока нет доступных типов встречи.")).toBeTruthy();
+  expect(listMeetingTypes).toHaveBeenCalledOnce();
+});
+
+test("shows meeting type details and keeps the selected type for the next step", async () => {
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  const otherMeetingType: MeetingType = {
+    id: "6ac5d8a2-cc61-4235-a0af-1eb2ca224488",
+    name: "Первичная встреча",
+    description: "Знакомство",
+    durationMinutes: 60,
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({
+    data: [meetingType, otherMeetingType],
+    error: undefined,
+  });
+
+  const firstRender = render(
+    <MantineProvider env="test">
+      <MemoryRouter initialEntries={["/booking"]}>
+        <App />
+      </MemoryRouter>
+    </MantineProvider>,
+  );
+
+  expect(await screen.findByRole("heading", { name: "Консультация" })).toBeTruthy();
+  expect(screen.getByText("Обсудить проект")).toBeTruthy();
+  expect(screen.getByText("30 минут")).toBeTruthy();
+
+  const meetingTypeOption = screen.getByRole("button", { name: /Консультация/ });
+  const otherMeetingTypeOption = screen.getByRole("button", { name: /Первичная встреча/ });
+  expect(otherMeetingTypeOption.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(meetingTypeOption);
+  expect(meetingTypeOption.getAttribute("aria-pressed")).toBe("true");
+  expect(listMeetingTypes).toHaveBeenCalledOnce();
+
+  firstRender.unmount();
+  renderBookingService("/booking");
+
+  expect(
+    (await screen.findByRole("button", { name: /Консультация/ })).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    screen.getByRole("button", { name: /Первичная встреча/ }).getAttribute("aria-pressed"),
+  ).toBe("false");
 });
 
 test("shows the empty Owner meeting type list and its create link", async () => {
