@@ -52,7 +52,7 @@ Cal.com это сервис, где пользователь публикует 
 - Backend: Fastify
 - Контракт API: TypeSpec → OpenAPI → клиентский SDK
 - Frontend: React, Vite, Mantine, React Router
-- Проверки: Oxlint, Oxfmt, TypeScript, Vitest
+- Проверки: Oxlint, Oxfmt, TypeScript, Vitest, Playwright Test
 - Окружение: mise, hk, pitchfork
 
 ## Установка
