@@ -5,9 +5,15 @@ import type { FastifyError, FastifyInstance, FastifyServerOptions } from "fastif
 import openapiGlue from "fastify-openapi-glue";
 import type { RouteHandlers } from "./generated/fastify.gen.ts";
 import type { MeetingType } from "./generated/types.gen.ts";
+import { createAvailableSlots } from "./slots.ts";
 
-const buildApp = (options: FastifyServerOptions = {}): FastifyInstance => {
-  const app = Fastify(options);
+type AppOptions = FastifyServerOptions & {
+  now?: () => Date;
+};
+
+const buildApp = (options: AppOptions = {}): FastifyInstance => {
+  const { now = () => new Date(), ...fastifyOptions } = options;
+  const app = Fastify(fastifyOptions);
   const meetingTypes: MeetingType[] = [];
 
   const serviceHandlers: RouteHandlers = {
@@ -21,6 +27,22 @@ const buildApp = (options: FastifyServerOptions = {}): FastifyInstance => {
       };
       meetingTypes.push(meetingType);
       reply.code(201).send(meetingType);
+    },
+    listSlots(request, reply) {
+      const meetingType = meetingTypes.find(
+        (candidate) => candidate.id === request.query.meetingTypeId,
+      );
+      if (!meetingType) {
+        reply.code(404).send({
+          error: {
+            code: "MEETING_TYPE_NOT_FOUND",
+            message: "Meeting type not found",
+          },
+        });
+        return;
+      }
+
+      reply.code(200).send(createAvailableSlots(meetingType, request.query.date, now()));
     },
   };
 

@@ -39,6 +39,39 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/slots:
+    get:
+      operationId: listSlots
+      parameters:
+        - name: meetingTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          explode: false
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeSlot'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
 components:
   schemas:
     CreateMeetingTypeRequest:
@@ -83,6 +116,35 @@ components:
             - 30
             - 45
             - 60
+    NotFoundError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - MEETING_TYPE_NOT_FOUND
+            message:
+              type: string
+          required:
+            - code
+            - message
+    TimeSlot:
+      type: object
+      required:
+        - startsAt
+        - endsAt
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
     ValidationError:
       type: object
       required:

@@ -1,21 +1,27 @@
 import { MantineProvider } from "@mantine/core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createMeetingType, listMeetingTypes } from "./api/generated/sdk.gen.ts";
+import { createMeetingType, listMeetingTypes, listSlots } from "./api/generated/sdk.gen.ts";
 import type { MeetingType } from "./api/generated/types.gen.ts";
 import App from "./App.tsx";
 
 vi.mock("./api/generated/sdk.gen.ts", () => ({
   createMeetingType: vi.fn(),
   listMeetingTypes: vi.fn(),
+  listSlots: vi.fn(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listMeetingTypes).mockResolvedValue({ data: [], error: undefined });
+  vi.mocked(listSlots).mockResolvedValue({ data: [], error: undefined });
   sessionStorage.clear();
 });
 
@@ -69,6 +75,7 @@ test("shows the empty meeting type catalog on Booking", async () => {
 
   expect(await screen.findByText("Пока нет доступных типов встречи.")).toBeTruthy();
   expect(listMeetingTypes).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Продолжить" })).toHaveProperty("disabled", true);
 });
 
 test("shows meeting type details and keeps the selected type for the next step", async () => {
@@ -117,6 +124,186 @@ test("shows meeting type details and keeps the selected type for the next step",
   expect(
     screen.getByRole("button", { name: /Первичная встреча/ }).getAttribute("aria-pressed"),
   ).toBe("false");
+});
+
+test("shows the 14-day calendar, available days, selected date and guest-local slot time", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T06:00:00Z"));
+  vi.stubEnv("TZ", "Pacific/Honolulu");
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  const slot = {
+    startsAt: "2026-12-15T06:15:00.000Z",
+    endsAt: "2026-12-15T06:45:00.000Z",
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [meetingType], error: undefined });
+  vi.mocked(listSlots).mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: query.date === "2026-12-15" || query.date === "2026-12-28" ? [slot] : [],
+      error: undefined,
+    }),
+  );
+  renderBookingService("/booking");
+
+  fireEvent.click(await screen.findByRole("button", { name: /Консультация/ }));
+  const calendar = screen.getByRole("region", { name: "Выберите день" });
+  const dateButtons = within(calendar).getAllByRole("button");
+
+  expect(dateButtons).toHaveLength(14);
+  await waitFor(() =>
+    expect(within(calendar).getByRole("button", { name: "15 декабря" })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+  expect(within(calendar).getByRole("button", { name: "15 декабря" })).toHaveProperty(
+    "disabled",
+    false,
+  );
+  expect(within(calendar).getByRole("button", { name: "16 декабря" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(within(calendar).getByRole("button", { name: "19 декабря" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(within(calendar).getByRole("button", { name: "28 декабря" })).toHaveProperty(
+    "disabled",
+    false,
+  );
+  expect(screen.getByRole("button", { name: "Продолжить" })).toHaveProperty("disabled", true);
+
+  fireEvent.click(within(calendar).getByRole("button", { name: "15 декабря" }));
+  expect(await screen.findByText("Свободно: 1")).toBeTruthy();
+  expect(screen.getByText("Выбранная дата: 15 декабря")).toBeTruthy();
+  const expectedGuestTime = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(slot.startsAt));
+  fireEvent.click(screen.getByRole("button", { name: expectedGuestTime }));
+  const expectedGuestDate = new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "long",
+  }).format(new Date(slot.startsAt));
+  expect(screen.getByText(`Выбранная дата: ${expectedGuestDate}`)).toBeTruthy();
+  expect(screen.getByText(`Выбранное время: ${expectedGuestTime}`)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Продолжить" })).toHaveProperty("disabled", false);
+  expect(screen.queryByText(/Длительности в дне/)).toBeNull();
+  expect(listSlots).toHaveBeenCalledWith({
+    query: {
+      date: "2026-12-15",
+      meetingTypeId: meetingType.id,
+    },
+  });
+});
+
+test("clears the selected date and slot when the meeting type changes", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T06:00:00Z"));
+  const meetingTypes: MeetingType[] = [
+    {
+      id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+      name: "Консультация",
+      description: "Обсудить проект",
+      durationMinutes: 30,
+    },
+    {
+      id: "6ac5d8a2-cc61-4235-a0af-1eb2ca224488",
+      name: "Первая встреча",
+      description: "Знакомство",
+      durationMinutes: 60,
+    },
+  ];
+  const slot = {
+    startsAt: "2026-12-15T06:15:00.000Z",
+    endsAt: "2026-12-15T06:45:00.000Z",
+  };
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: meetingTypes, error: undefined });
+  vi.mocked(listSlots).mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: query.date === "2026-12-15" ? [slot] : [],
+      error: undefined,
+    }),
+  );
+  renderBookingService("/booking");
+
+  fireEvent.click(await screen.findByRole("button", { name: /Консультация/ }));
+  const calendar = screen.getByRole("region", { name: "Выберите день" });
+  const dateButton = within(calendar).getByRole("button", { name: "15 декабря" });
+  await waitFor(() => expect(dateButton).toHaveProperty("disabled", false));
+  fireEvent.click(dateButton);
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: new Intl.DateTimeFormat(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(slot.startsAt)),
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /Первая встреча/ }));
+
+  expect(screen.queryByText("Выбранная дата: 15 декабря")).toBeNull();
+  expect(screen.queryByText(/Выбранное время:/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Продолжить" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: /Первая встреча/ }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+});
+
+test("rechecks a selected slot and keeps the day when that slot is no longer available", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T06:00:00Z"));
+  const meetingType: MeetingType = {
+    id: "5b673c17-41b8-4efb-8a8b-9a3cad8dc563",
+    name: "Консультация",
+    description: "Обсудить проект",
+    durationMinutes: 30,
+  };
+  const slot = {
+    startsAt: "2026-12-15T06:15:00.000Z",
+    endsAt: "2026-12-15T06:45:00.000Z",
+  };
+  let todayRequests = 0;
+  vi.mocked(listMeetingTypes).mockResolvedValue({ data: [meetingType], error: undefined });
+  vi.mocked(listSlots).mockImplementation(({ query }) => {
+    if (query.date !== "2026-12-15") {
+      return Promise.resolve({ data: [], error: undefined });
+    }
+
+    todayRequests += 1;
+    return Promise.resolve({
+      data: todayRequests === 1 ? [slot] : [],
+      error: undefined,
+    });
+  });
+  renderBookingService("/booking");
+
+  fireEvent.click(await screen.findByRole("button", { name: /Консультация/ }));
+  const dateButton = await screen.findByRole("button", { name: "15 декабря" });
+  await waitFor(() => expect(dateButton).toHaveProperty("disabled", false));
+  fireEvent.click(dateButton);
+  const expectedGuestTime = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(slot.startsAt));
+  fireEvent.click(await screen.findByRole("button", { name: expectedGuestTime }));
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+
+  expect(await screen.findByText("Это время уже занято. Выберите другой слот.")).toBeTruthy();
+  expect(screen.getByText("Выбранная дата: 15 декабря")).toBeTruthy();
+  expect(dateButton.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByText(`Выбранное время: ${expectedGuestTime}`)).toBeNull();
+  expect(screen.getByRole("button", { name: "Продолжить" })).toHaveProperty("disabled", true);
+  expect(todayRequests).toBe(2);
 });
 
 test("shows the empty Owner meeting type list and its create link", async () => {

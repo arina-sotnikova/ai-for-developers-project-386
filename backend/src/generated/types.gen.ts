@@ -17,6 +17,18 @@ export type MeetingType = {
     durationMinutes: 15 | 30 | 45 | 60;
 };
 
+export type NotFoundError = {
+    error: {
+        code: 'MEETING_TYPE_NOT_FOUND';
+        message: string;
+    };
+};
+
+export type TimeSlot = {
+    startsAt: string;
+    endsAt: string;
+};
+
 export type ValidationError = {
     error: {
         code: 'VALIDATION_ERROR';
@@ -64,3 +76,31 @@ export type CreateMeetingTypeResponses = {
 };
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type ListSlotsData = {
+    body?: never;
+    path?: never;
+    query: {
+        meetingTypeId: string;
+        date: string;
+    };
+    url: '/api/slots';
+};
+
+export type ListSlotsErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: NotFoundError;
+};
+
+export type ListSlotsError = ListSlotsErrors[keyof ListSlotsErrors];
+
+export type ListSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<TimeSlot>;
+};
+
+export type ListSlotsResponse = ListSlotsResponses[keyof ListSlotsResponses];
