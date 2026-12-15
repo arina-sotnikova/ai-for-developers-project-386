@@ -4,10 +4,36 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:3000' | (string & {});
 };
 
+export type Booking = {
+    id: string;
+    meetingTypeId: string;
+    startsAt: string;
+    endsAt: string;
+    guest: Guest;
+};
+
+export type BookingConflictError = {
+    error: {
+        code: 'BOOKING_CONFLICT';
+        message: string;
+    };
+};
+
+export type CreateBookingRequest = {
+    meetingTypeId: string;
+    startsAt: string;
+    guest: Guest;
+};
+
 export type CreateMeetingTypeRequest = {
     name: string;
     description: string;
     durationMinutes: 15 | 30 | 45 | 60;
+};
+
+export type Guest = {
+    name: string;
+    email: string;
 };
 
 export type MeetingType = {
@@ -35,6 +61,39 @@ export type ValidationError = {
         message: string;
     };
 };
+
+export type CreateBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/api/bookings';
+};
+
+export type CreateBookingErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ValidationError;
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: NotFoundError;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: BookingConflictError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
+
+export type CreateBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Booking;
+};
+
+export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
 
 export type ListMeetingTypesData = {
     body?: never;

@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { FastifyError, FastifyInstance, FastifyServerOptions } from "fastify";
 import openapiGlue from "fastify-openapi-glue";
 import type { RouteHandlers } from "./generated/fastify.gen.ts";
-import type { MeetingType } from "./generated/types.gen.ts";
+import type { Booking, MeetingType } from "./generated/types.gen.ts";
 import { createAvailableSlots } from "./slots.ts";
 
 type AppOptions = FastifyServerOptions & {
@@ -15,6 +15,7 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
   const { now = () => new Date(), ...fastifyOptions } = options;
   const app = Fastify(fastifyOptions);
   const meetingTypes: MeetingType[] = [];
+  const bookings: Booking[] = [];
 
   const serviceHandlers: RouteHandlers = {
     listMeetingTypes(_request, reply) {
@@ -27,6 +28,77 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
       };
       meetingTypes.push(meetingType);
       reply.code(201).send(meetingType);
+    },
+    createBooking(request, reply) {
+      const meetingType = meetingTypes.find(
+        (candidate) => candidate.id === request.body.meetingTypeId,
+      );
+      if (!meetingType) {
+        reply.code(404).send({
+          error: {
+            code: "MEETING_TYPE_NOT_FOUND",
+            message: "Meeting type not found",
+          },
+        });
+        return;
+      }
+
+      const startsAt = Date.parse(request.body.startsAt);
+      if (!Number.isFinite(startsAt) || !request.body.startsAt.endsWith("Z")) {
+        reply.code(400).send({
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Booking start must be a valid UTC date-time",
+          },
+        });
+        return;
+      }
+
+      const startDateParts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Europe/Moscow",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date(startsAt));
+      const datePart = (type: string) =>
+        startDateParts.find((part) => part.type === type)?.value ?? "";
+      const bookingDate = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
+      const validSlot = createAvailableSlots(meetingType, bookingDate, now()).some(
+        (slot) => Date.parse(slot.startsAt) === startsAt,
+      );
+      if (!validSlot) {
+        reply.code(400).send({
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Booking start is outside the available booking rules",
+          },
+        });
+        return;
+      }
+
+      const endsAt = startsAt + meetingType.durationMinutes * 60 * 1000;
+      const overlaps = bookings.some(
+        (booking) => startsAt < Date.parse(booking.endsAt) && endsAt > Date.parse(booking.startsAt),
+      );
+      if (overlaps) {
+        reply.code(409).send({
+          error: {
+            code: "BOOKING_CONFLICT",
+            message: "The requested time overlaps an existing booking",
+          },
+        });
+        return;
+      }
+
+      const booking: Booking = {
+        id: randomUUID(),
+        meetingTypeId: meetingType.id,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: new Date(endsAt).toISOString(),
+        guest: request.body.guest,
+      };
+      bookings.push(booking);
+      reply.code(201).send(booking);
     },
     listSlots(request, reply) {
       const meetingType = meetingTypes.find(
@@ -42,7 +114,15 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
         return;
       }
 
-      reply.code(200).send(createAvailableSlots(meetingType, request.query.date, now()));
+      const availableSlots = createAvailableSlots(meetingType, request.query.date, now()).filter(
+        (slot) =>
+          !bookings.some(
+            (booking) =>
+              Date.parse(slot.startsAt) < Date.parse(booking.endsAt) &&
+              Date.parse(slot.endsAt) > Date.parse(booking.startsAt),
+          ),
+      );
+      reply.code(200).send(availableSlots);
     },
   };
 
