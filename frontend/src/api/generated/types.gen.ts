@@ -164,6 +164,10 @@ export type ListSlotsData = {
 
 export type ListSlotsErrors = {
     /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ValidationError;
+    /**
      * The server cannot find the requested resource.
      */
     404: NotFoundError;

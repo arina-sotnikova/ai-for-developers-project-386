@@ -19,8 +19,10 @@ model MeetingType {
 
 model CreateMeetingTypeRequest {
   @minLength(1)
+  @pattern(".*\\S.*")
   name: string;
   @minLength(1)
+  @pattern(".*\\S.*")
   description: string;
   durationMinutes: 15 | 30 | 45 | 60;
 }
@@ -137,9 +139,13 @@ namespace Slots {
         @statusCode _: 200;
         @body slots: TimeSlot[];
       }
-    | {
+      | {
         @statusCode _: 404;
         @body error: NotFoundError;
+      }
+    | {
+        @statusCode _: 400;
+        @body error: ValidationError;
       };
 }
 

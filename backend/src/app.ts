@@ -15,6 +15,7 @@ type AppOptions = FastifyServerOptions & {
 const buildApp = (options: AppOptions = {}): FastifyInstance => {
   const { now = () => new Date(), ...fastifyOptions } = options;
   const app = Fastify(fastifyOptions);
+  app.removeContentTypeParser("text/plain");
   const meetingTypes: MeetingType[] = [];
   const bookings: Booking[] = [];
 
@@ -144,7 +145,7 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
 
   app.get("/", async () => ({ status: "ok" }));
   app.setErrorHandler((error: FastifyError, _request, reply) => {
-    if (error.validation) {
+    if (error.validation || error.statusCode === 400 || error.statusCode === 415) {
       return reply.code(400).send({
         error: {
           code: "VALIDATION_ERROR",

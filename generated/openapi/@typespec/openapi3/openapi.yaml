@@ -114,6 +114,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TimeSlot'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
         '404':
           description: The server cannot find the requested resource.
           content:
@@ -187,9 +193,11 @@ components:
         name:
           type: string
           minLength: 1
+          pattern: .*\S.*
         description:
           type: string
           minLength: 1
+          pattern: .*\S.*
         durationMinutes:
           type: number
           enum:

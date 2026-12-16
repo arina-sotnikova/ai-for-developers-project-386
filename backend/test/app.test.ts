@@ -147,6 +147,59 @@ test("POST /api/meeting-types requires all meeting type fields", async () => {
   await app.close();
 });
 
+test("POST /api/meeting-types rejects whitespace-only name or description", async () => {
+  const app = buildApp();
+  const requests = [
+    { name: "   ", description: "Описание" },
+    { name: "Тип встречи", description: "   " },
+  ];
+
+  for (const fields of requests) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/meeting-types",
+      payload: { ...fields, durationMinutes: 30 },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: expect.any(String),
+      },
+    });
+  }
+  await app.close();
+});
+
+test("POST /api/meeting-types rejects a non-JSON body and does not save it", async () => {
+  const app = buildApp();
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/meeting-types",
+    headers: { "content-type": "text/plain" },
+    payload: "x",
+  });
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toMatchObject({
+    error: {
+      code: "VALIDATION_ERROR",
+      message: expect.any(String),
+    },
+  });
+
+  const listResponse = await app.inject({
+    method: "GET",
+    url: "/api/meeting-types",
+  });
+
+  expect(listResponse.statusCode).toBe(200);
+  expect(listResponse.json()).toEqual([]);
+  await app.close();
+});
+
 test("GET /api/slots offers future weekday starts in 15-minute steps", async () => {
   const app = buildApp({ now: () => new Date(FIXED_NOW) });
   const meetingType = await createMeetingType(app, 15);
@@ -251,6 +304,33 @@ test("GET /api/slots returns 404 for an unknown meeting type", async () => {
   await app.close();
 });
 
+test("GET /api/slots returns 400 VALIDATION_ERROR for an invalid or missing date", async () => {
+  const app = buildApp({ now: () => new Date(FIXED_NOW) });
+  const meetingType = await createMeetingType(app, 15);
+  const meetingTypeId = meetingType.json().id;
+  const responses = await Promise.all([
+    app.inject({
+      method: "GET",
+      url: `/api/slots?meetingTypeId=${meetingTypeId}&date=not-a-date`,
+    }),
+    app.inject({
+      method: "GET",
+      url: `/api/slots?meetingTypeId=${meetingTypeId}`,
+    }),
+  ]);
+
+  for (const response of responses) {
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: expect.any(String),
+      },
+    });
+  }
+  await app.close();
+});
+
 test("POST /api/bookings creates a booking with its server-calculated end", async () => {
   const app = buildApp({ now: () => new Date(FIXED_NOW) });
   const meetingType = await createMeetingType(app, 30);
@@ -267,6 +347,28 @@ test("POST /api/bookings creates a booking with its server-calculated end", asyn
     endsAt: "2026-12-15T06:45:00.000Z",
     guest: { name: "Анна Иванова", email: "anna@example.com" },
   });
+  await app.close();
+});
+
+test("POST /api/bookings returns 400 VALIDATION_ERROR for a malformed JSON body", async () => {
+  const app = buildApp();
+
+  for (const payload of ["{not json", ""]) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/bookings",
+      headers: { "content-type": "application/json" },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: expect.any(String),
+      },
+    });
+  }
   await app.close();
 });
 
