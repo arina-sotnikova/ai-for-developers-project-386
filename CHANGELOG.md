@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/arina-sotnikova/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-16)
+
+
+### Features
+
+* запуск приложения в Docker и настройка MCP Render ([21a43b1](https://github.com/arina-sotnikova/ai-for-developers-project-386/commit/21a43b1b7f43090a6dca6c8f7ddf6ce6f7fd93d2))
+
+
+### Bug Fixes
+
+* использовать Render OAuth-клиент codex ([cf77949](https://github.com/arina-sotnikova/ai-for-developers-project-386/commit/cf779494ca52a5fcc28ab5c26c7ae36b69bb6f89))
+* переключить Render MCP на ключ из окружения ([40dd453](https://github.com/arina-sotnikova/ai-for-developers-project-386/commit/40dd4538e88e161d0253e2a608f8b7f15b3bd520))
+
 ## 0.1.0 (2026-12-16)
 
 
