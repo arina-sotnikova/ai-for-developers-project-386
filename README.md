@@ -106,12 +106,19 @@ docker run --rm -e PORT=8080 -p 8080:8080 booking-a-call
 
 ## Render MCP в OpenCode
 
-В корне проекта уже есть `opencode.json` с Render MCP. OAuth-вход из OpenCode сейчас не проходит: Render отклоняет адрес возврата OpenCode. Поэтому в конфигурации используется запасной вход через переменную окружения `RENDER_API_KEY`; ключа в файлах проекта нет.
+В корне проекта уже есть `opencode.json` с Render MCP. OAuth-вход из OpenCode сейчас не проходит: Render отклоняет адрес возврата OpenCode (`redirect_uri is not registered`). Поэтому в конфигурации используется разрешённый запасной вход через переменную окружения `RENDER_API_KEY`; ключа в файлах проекта нет.
 
 1. Создайте API-ключ в [настройках Render](https://dashboard.render.com/u/settings?add-api-key). Выберите только необходимые разрешения.
 2. В Windows найдите «Изменение переменных среды для вашей учетной записи» и добавьте переменную `RENDER_API_KEY`, вставив ключ в её значение.
 3. Закройте и снова откройте OpenCode, чтобы он получил переменную окружения.
-4. Проверьте сервер `render` командой `opencode mcp list` из корня проекта. Секреты не вставляйте в чат или файлы репозитория.
+4. Проверьте сервер `render` командой `opencode mcp list` из корня проекта. На этом компьютере CLI не добавлен в `PATH`, поэтому в PowerShell команда запускается по полному пути:
+
+   ```powershell
+   Set-Location "$HOME\hexlet-code\ai-for-developers-project-386"
+   & "$HOME\Downloads\opencode-cli\opencode.exe" mcp list
+   ```
+
+   Если CLI распакован в другую папку, замените путь к `opencode.exe`. Успешное подключение отображается как `render connected`. Секреты не вставляйте в чат или файлы репозитория.
 
 ---
 
