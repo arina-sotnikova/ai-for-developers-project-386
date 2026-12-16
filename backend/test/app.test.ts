@@ -63,12 +63,12 @@ test("serves built pages and assets from one origin", async () => {
       app.inject({ method: "GET", url: "/assets/app.js" }),
     ]);
 
-    expect(home.statusCode).toBe(200);
-    expect(home.headers["content-type"]).toContain("text/html");
-    expect(home.body).toContain('<div id="root"></div>');
-    expect(ownerMeetings.statusCode).toBe(200);
-    expect(ownerMeetings.headers["content-type"]).toContain("text/html");
-    expect(ownerMeetings.body).toContain('<div id="root"></div>');
+    for (const page of [home, ownerMeetings]) {
+      expect(page.statusCode).toBe(200);
+      expect(page.headers["content-type"]).toContain("text/html");
+      expect(page.body).toContain('<div id="root"></div>');
+    }
+
     expect(asset.statusCode).toBe(200);
     expect(asset.body).toBe("window.bookingApp = true;");
   } finally {
