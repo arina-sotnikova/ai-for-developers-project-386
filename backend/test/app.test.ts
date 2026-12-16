@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import buildApp from "../src/app.ts";
 
 const FIXED_NOW = new Date("2026-12-15T06:00:00Z");
@@ -41,6 +44,37 @@ test("GET / responds successfully", async () => {
 
   expect(response.statusCode).toBe(200);
   await app.close();
+});
+
+test("serves built pages and assets from one origin", async () => {
+  const staticRoot = await mkdtemp(join(tmpdir(), "booking-frontend-"));
+  await mkdir(join(staticRoot, "assets"));
+  await writeFile(
+    join(staticRoot, "index.html"),
+    '<!doctype html><html><body><div id="root"></div></body></html>',
+  );
+  await writeFile(join(staticRoot, "assets", "app.js"), "window.bookingApp = true;");
+  const app = buildApp({ staticRoot });
+
+  try {
+    const [home, ownerMeetings, asset] = await Promise.all([
+      app.inject({ method: "GET", url: "/" }),
+      app.inject({ method: "GET", url: "/owner/meetings" }),
+      app.inject({ method: "GET", url: "/assets/app.js" }),
+    ]);
+
+    expect(home.statusCode).toBe(200);
+    expect(home.headers["content-type"]).toContain("text/html");
+    expect(home.body).toContain('<div id="root"></div>');
+    expect(ownerMeetings.statusCode).toBe(200);
+    expect(ownerMeetings.headers["content-type"]).toContain("text/html");
+    expect(ownerMeetings.body).toContain('<div id="root"></div>');
+    expect(asset.statusCode).toBe(200);
+    expect(asset.body).toBe("window.bookingApp = true;");
+  } finally {
+    await app.close();
+    await rm(staticRoot, { recursive: true, force: true });
+  }
 });
 
 test("GET /api/meeting-types returns an empty list", async () => {

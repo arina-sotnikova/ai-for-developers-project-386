@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FastifyError, FastifyInstance, FastifyServerOptions } from "fastify";
 import openapiGlue from "fastify-openapi-glue";
@@ -10,14 +13,34 @@ import { intervalsOverlap } from "./time-interval.ts";
 
 type AppOptions = FastifyServerOptions & {
   now?: () => Date;
+  staticRoot?: string;
 };
 
 const buildApp = (options: AppOptions = {}): FastifyInstance => {
-  const { now = () => new Date(), ...fastifyOptions } = options;
+  const { now = () => new Date(), staticRoot, ...fastifyOptions } = options;
   const app = Fastify(fastifyOptions);
   app.removeContentTypeParser("text/plain");
   const meetingTypes: MeetingType[] = [];
   const bookings: Booking[] = [];
+  const frontendRoot = staticRoot ?? fileURLToPath(new URL("../../frontend/dist", import.meta.url));
+
+  if (existsSync(join(frontendRoot, "index.html"))) {
+    app.register(fastifyStatic, { root: frontendRoot });
+    app.get("/", async (_request, reply) => reply.sendFile("index.html"));
+    app.setNotFoundHandler((request, reply) => {
+      if (request.method === "GET" && !request.url.startsWith("/api")) {
+        return reply.sendFile("index.html");
+      }
+
+      return reply.code(404).send({
+        error: "Not Found",
+        message: `Route ${request.method}:${request.url} not found`,
+        statusCode: 404,
+      });
+    });
+  } else {
+    app.get("/", async () => ({ status: "ok" }));
+  }
 
   const serviceHandlers: RouteHandlers = {
     listMeetingTypes(_request, reply) {
@@ -143,7 +166,6 @@ const buildApp = (options: AppOptions = {}): FastifyInstance => {
     },
   };
 
-  app.get("/", async () => ({ status: "ok" }));
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.validation || error.statusCode === 400 || error.statusCode === 415) {
       return reply.code(400).send({

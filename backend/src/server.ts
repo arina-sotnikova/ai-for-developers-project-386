@@ -9,7 +9,7 @@ const start = async (): Promise<void> => {
   const port = Number(process.env.PORT ?? "3000");
 
   try {
-    const address = await app.listen({ host: "127.0.0.1", port });
+    const address = await app.listen({ host: "0.0.0.0", port });
     app.log.info(`Server listening at ${address}`);
   } catch (error) {
     app.log.error(error);
