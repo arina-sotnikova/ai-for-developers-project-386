@@ -29,5 +29,6 @@
     "@typespec/openapi3": "1.19.0",
     "oxfmt": "^0.82.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
-  }
+  },
+  "version": "0.1.0"
 }
