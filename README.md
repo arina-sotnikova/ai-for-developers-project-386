@@ -81,7 +81,7 @@ Frontend:
 mise run dev:frontend
 ```
 
-Проверки:
+Проверки. Перед первым запуском один раз выполните mise run browser:install — он ставит браузер для сценария Гостя, и mise run check включает его тоже:
 
 ```bash
 mise run check

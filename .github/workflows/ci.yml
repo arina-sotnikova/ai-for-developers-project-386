@@ -12,4 +12,3 @@ jobs:
       - run: mise run install
       - run: npm exec -- playwright install --with-deps chromium
       - run: mise run check
-      - run: mise run test:browser

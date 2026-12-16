@@ -6,7 +6,7 @@
     "frontend"
   ],
   "scripts": {
-    "check": "npm run generate:check && npm run lint && npm run typecheck && npm test && npm run format:check",
+    "check": "npm run generate:check && npm run lint && npm run typecheck && npm test && npm run format:check && npm run test:browser",
     "generate": "npm run generate:openapi && npm run generate:sdk && npm run generate:server",
     "generate:openapi": "tsp compile contract/main.tsp --emit @typespec/openapi3 --output-dir generated/openapi",
     "generate:sdk": "openapi-ts -f openapi-ts.sdk.config.ts",
