@@ -5,19 +5,10 @@
       "render": {
         "type": "remote",
         "url": "https://mcp.render.com/mcp",
-        "oauth": {
-          "client_id": "codex"
-        },
-        "disabled": false
-      },
-      "render-api-key": {
-        "type": "remote",
-        "url": "https://mcp.render.com/mcp",
         "oauth": false,
         "headers": {
           "Authorization": "Bearer {env:RENDER_API_KEY}"
-        },
-        "disabled": true
+        }
       }
     }
   }
