@@ -5,6 +5,9 @@
       "render": {
         "type": "remote",
         "url": "https://mcp.render.com/mcp",
+        "oauth": {
+          "client_id": "codex"
+        },
         "disabled": false
       },
       "render-api-key": {

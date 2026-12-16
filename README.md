@@ -106,7 +106,7 @@ docker run --rm -e PORT=8080 -p 8080:8080 booking-a-call
 
 ## Render MCP в OpenCode
 
-В корне проекта уже есть `opencode.json` с Render MCP. OpenCode использует OAuth по умолчанию, секреты в конфигурации не нужны.
+В корне проекта уже есть `opencode.json` с Render MCP. Для OAuth настроен публичный идентификатор клиента Render `codex`; секреты в конфигурации не нужны.
 
 1. Откройте этот репозиторий в OpenCode.
 2. Выполните `/mcps` и выберите сервер `render`.
